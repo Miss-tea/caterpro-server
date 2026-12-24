@@ -19,7 +19,7 @@ r.post("/", verifyUser, allow("customer"), async (req, res) => {
   if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0].message });
   const data = parsed.data;
   const pack = await db.collection("packages").findOne({
-    _id: oid(data.packageId), published: true, isDeleted: { $ne: true }, managerActive: { $ne: false },
+    _id: oid(data.packageId), published: true, isDeleted: { $ne: true }, managerActive: { $ne: false }, adminHidden: { $ne: true },
   });
   if (!pack) return res.status(404).json({ message: "Package not available" });
   if (data.guests < pack.minGuests) return res.status(400).json({ message: `Minimum ${pack.minGuests} guests` });
@@ -34,6 +34,10 @@ r.post("/", verifyUser, allow("customer"), async (req, res) => {
     status: "pending",
     paymentStatus: "unpaid",
     createdAt: new Date(),
+  });
+  await db.collection("notifications").insertOne({
+    userId: req.user.id, text: `Quotation submitted: BDT ${pack.pricePerPerson * data.guests} for ${pack.name}`,
+    read: false, createdAt: new Date(),
   });
   res.status(201).json({ id: result.insertedId });
 });
@@ -57,6 +61,17 @@ r.patch("/:id/cancel", verifyUser, allow("customer"), async (req, res) => {
     { _id: oid(req.params.id), customerId: req.user.id, status: "pending" },
     { $set: { status: "cancelled" } });
   out.modifiedCount ? res.json({ ok: true }) : res.status(400).json({ message: "Only pending bookings can be cancelled" });
+});
+
+r.post("/:id/issue", verifyUser, allow("customer"), async (req, res) => {
+  const parsed = z.object({ message: z.string().trim().min(10, "Write at least 10 characters").max(500) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0].message });
+  const b = await col.findOne({ _id: oid(req.params.id), customerId: req.user.id });
+  if (!b) return res.status(404).json({ message: "Booking not found" });
+  await db.collection("issues").insertOne({
+    bookingId: String(b._id), customerName: req.user.name, message: parsed.data.message, status: "open", createdAt: new Date(),
+  });
+  res.status(201).json({ ok: true });
 });
 
 r.get("/mine", verifyUser, allow("customer", "manager"), async (req, res) => {
