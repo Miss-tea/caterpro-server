@@ -5,7 +5,7 @@ import { verifyUser, allow } from "../middleware/auth.js";
 
 const r = Router();
 const col = db.collection("categories");
-const schema = z.object({ name: z.string().min(2), description: z.string().optional() });
+const schema = z.object({ name: z.string().min(2), description: z.string().max(200).optional(), image: z.string().max(500).optional() });
 
 r.get("/", async (req, res) =>
   res.json(await col.find({ isDeleted: { $ne: true } }).sort({ name: 1 }).toArray()));
