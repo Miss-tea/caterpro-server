@@ -56,13 +56,20 @@ r.delete("/packages/:id", async (req, res) => {
   out.modifiedCount ? res.json({ ok: true }) : res.status(404).json({ message: "Package not found" });
 });
 
+const profileSchema = z.object({
+  businessName: z.string().max(100).optional(),
+  businessDescription: z.string().max(1000).optional(),
+  businessAddress: z.string().max(200).optional(),
+  businessImage: z.string().max(500).optional(),
+});
+
+r.get("/profile", (req, res) => {
+  const { businessName = "", businessDescription = "", businessAddress = "", businessImage = "" } = req.user;
+  res.json({ businessName, businessDescription, businessAddress, businessImage });
+});
+
 r.patch("/profile", async (req, res) => {
-  const schema = z.object({
-    name: z.string().min(2).optional(),
-    phone: z.string().optional(),
-    image: z.string().optional(),
-  });
-  const parsed = schema.safeParse(req.body);
+  const parsed = profileSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0].message });
   await db.collection("user").updateOne({ _id: oid(req.user.id) }, { $set: { ...parsed.data, updatedAt: new Date() } });
   res.json({ ok: true });
