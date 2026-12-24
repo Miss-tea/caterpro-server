@@ -11,7 +11,7 @@ const gateway = () => new SSLCommerzPayment(process.env.SSL_STORE_ID, process.en
 
 r.post("/init/:bookingId", verifyUser, allow("customer"), async (req, res) => {
   const b = await bookings.findOne({ _id: oid(req.params.bookingId), customerId: req.user.id });
-  if (!b || b.status !== "completed" || b.paymentStatus === "paid")
+  if (!b || b.status !== "completed" || ["paid", "refunded"].includes(b.paymentStatus))
     return res.status(400).json({ message: "Payment is not available for this booking" });
   const tranId = `CP-${randomUUID().slice(0, 18)}`;
   await payments.insertOne({ tranId, bookingId: b._id, customerId: b.customerId, managerId: b.managerId,
@@ -72,6 +72,7 @@ r.patch("/:id/refund", verifyUser, allow("admin"), async (req, res) => {
   });
   if (out?.status !== "success") return res.status(502).json({ message: "Refund failed" });
   await payments.updateOne({ _id: payment._id }, { $set: { status: "refunded", refundedAt: new Date() } });
+  await bookings.updateOne({ _id: payment.bookingId }, { $set: { paymentStatus: "refunded" } });
   res.json({ ok: true });
 });
 
