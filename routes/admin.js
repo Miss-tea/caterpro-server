@@ -40,6 +40,39 @@ r.patch("/users/:id/status", async (req, res) => {
 r.get("/packages", async (req, res) =>
   res.json(await db.collection("packages").find({ isDeleted: { $ne: true } }).sort({ createdAt: -1 }).toArray()));
 
+const packageEdit = z.object({
+  name: z.string().min(2).optional(),
+  description: z.string().max(2000).optional(),
+  pricePerPerson: z.number().positive().optional(),
+  adminHidden: z.boolean().optional(),
+});
+
+r.patch("/packages/:id", async (req, res) => {
+  const parsed = packageEdit.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0].message });
+  const out = await db.collection("packages").updateOne(
+    { _id: oid(req.params.id), isDeleted: { $ne: true } }, { $set: { ...parsed.data, updatedAt: new Date() } });
+  out.matchedCount ? res.json({ ok: true }) : res.status(404).json({ message: "Package not found" });
+});
+
+r.delete("/packages/:id", async (req, res) => {
+  const out = await db.collection("packages").updateOne(
+    { _id: oid(req.params.id), isDeleted: { $ne: true } }, { $set: { isDeleted: true, deletedAt: new Date() } });
+  out.modifiedCount ? res.json({ ok: true }) : res.status(404).json({ message: "Package not found" });
+});
+
+r.patch("/bookings/:id/cancel", async (req, res) => {
+  const col = db.collection("bookings");
+  const b = await col.findOne({ _id: oid(req.params.id) });
+  if (!b || ["completed", "cancelled", "rejected"].includes(b.status))
+    return res.status(400).json({ message: "This booking cannot be cancelled" });
+  await col.updateOne({ _id: b._id }, { $set: { status: "cancelled", cancelledByAdmin: true } });
+  await db.collection("notifications").insertMany([b.customerId, b.managerId].map((userId) => ({
+    userId, text: `An admin cancelled the ${b.eventType} booking`, read: false, createdAt: new Date(),
+  })));
+  res.json({ ok: true });
+});
+
 r.get("/bookings", async (req, res) =>
   res.json(await db.collection("bookings").find({}).sort({ createdAt: -1 }).toArray()));
 
