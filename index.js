@@ -10,6 +10,8 @@ import stats from "./routes/stats.js";
 import notifications from "./routes/notifications.js";
 import payments from "./routes/payments.js";
 import ai from "./routes/ai.js";
+import reviews from "./routes/reviews.js";
+import contact from "./routes/contact.js";
 
 const app = express();
 app.use(cors({ origin: process.env.CLIENT_URL }));
@@ -26,6 +28,8 @@ app.use("/api/stats", stats);
 app.use("/api/notifications", notifications);
 app.use("/api/payments", payments);
 app.use("/api/ai", ai);
+app.use("/api/reviews", reviews);
+app.use("/api/contact", contact);
 
 app.use((req, res) => res.status(404).json({ message: "Route not found" }));
 app.use((err, req, res, next) => {
