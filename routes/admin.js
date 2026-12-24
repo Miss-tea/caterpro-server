@@ -12,8 +12,17 @@ r.get("/users", async (req, res) =>
 r.patch("/users/:id/role", async (req, res) => {
   const parsed = z.object({ role: z.enum(["customer", "manager", "admin"]) }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0].message });
-  const out = await db.collection("user").updateOne({ _id: oid(req.params.id) }, { $set: { role: parsed.data.role } });
-  out.modifiedCount ? res.json({ ok: true }) : res.status(404).json({ message: "User not found" });
+  if (req.params.id === req.user.id) return res.status(400).json({ message: "You cannot change your own role" });
+  const { role } = parsed.data;
+  const users = db.collection("user");
+  const user = await users.findOne({ _id: oid(req.params.id) });
+  if (!user) return res.status(404).json({ message: "User not found" });
+  await users.updateOne({ _id: user._id }, { $set: { role, updatedAt: new Date() } });
+  // Packages stay public only while their owner is an active manager.
+  await db.collection("packages").updateMany(
+    { managerId: req.params.id },
+    { $set: { managerActive: role === "manager" && user.status !== "inactive" } });
+  res.json({ ok: true });
 });
 
 r.patch("/users/:id/status", async (req, res) => {
