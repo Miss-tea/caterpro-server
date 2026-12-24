@@ -3,7 +3,7 @@ import { db, oid } from "../db.js";
 
 const r = Router();
 const col = db.collection("packages");
-const visible = { published: true, isDeleted: { $ne: true }, managerActive: { $ne: false } };
+const visible = { published: true, isDeleted: { $ne: true }, managerActive: { $ne: false }, adminHidden: { $ne: true } };
 
 r.get("/", async (req, res) => {
   const { search, category, min, max, sort } = req.query;
