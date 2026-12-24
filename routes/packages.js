@@ -23,7 +23,14 @@ r.get("/", async (req, res) => {
 
 r.get("/:id", async (req, res) => {
   const pack = await col.findOne({ _id: oid(req.params.id), ...visible });
-  pack ? res.json(pack) : res.status(404).json({ message: "Package not found" });
+  if (!pack) return res.status(404).json({ message: "Package not found" });
+  const m = await db.collection("user").findOne({ _id: oid(pack.managerId) });
+  // Send only public business details, never the whole user record.
+  const business = m && {
+    name: m.businessName || m.name, description: m.businessDescription, address: m.businessAddress,
+    image: m.businessImage, phone: m.phone,
+  };
+  res.json({ ...pack, business });
 });
 
 export default r;
