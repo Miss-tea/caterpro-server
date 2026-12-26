@@ -2,7 +2,7 @@
 
 REST API for the CaterPro catering platform.
 
-**Live URL:** add after deployment
+**Live URL:** https://caterpro-server-coral.vercel.app/
 
 ## Key features
 - JWT verification and role-based access
