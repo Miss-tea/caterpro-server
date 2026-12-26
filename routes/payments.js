@@ -25,7 +25,10 @@ r.post("/init/:bookingId", verifyUser, allow("customer"), async (req, res) => {
     cus_name: user.name, cus_email: user.email, cus_phone: user.phone,
     cus_add1: b.location, cus_city: "Dhaka", cus_country: "Bangladesh",
   });
-  if (!out?.GatewayPageURL) return res.status(502).json({ message: "Payment gateway unavailable" });
+  if (!out?.GatewayPageURL) {
+    console.error("SSLCommerz init failed:", out?.failedreason);
+    return res.status(502).json({ message: `Payment gateway: ${out?.failedreason || "unavailable"}` });
+  }
   res.json({ url: out.GatewayPageURL });
 });
 
